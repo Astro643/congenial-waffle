@@ -4,7 +4,7 @@
 // REQUIRED: the server refuses to start without them (assertMailConfigured,
 // called from server.ts), so email verification is always enforced.
 
-const API = "https://smtp.maileroo.com/api/v2/emails"
+const API = "https://smtp.maileroo.com/api/v2/email/send"
 
 export function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string)
@@ -23,16 +23,16 @@ export function assertMailConfigured() {
 }
 
 // Accepts "Name <addr@host>" or a bare "addr@host".
-function parseFrom(value: string): { address: string; display_name?: string } {
+function parseFrom(value: string): { email: string; name?: string } {
   const m = value.match(/^\s*(.*?)\s*<([^>]+)>\s*$/)
   if (m) {
     const name = m[1].replace(/^"|"$/g, "").trim()
-    return { address: m[2].trim(), ...(name ? { display_name: name } : {}) }
+    return { email: m[2].trim(), ...(name ? { name } : {}) }
   }
-  return { address: value.trim() }
+  return { email: value.trim() }
 }
 
-export async function sendMail(opts: { to: string; subject: string; html: string; text?: string }) {
+export async function sendMail(opts: { to: string; subject: string; html: string; text?: string }): Promise<boolean> {
   const key = process.env.MAILEROO_API_KEY?.trim()
   const from = process.env.MAILEROO_FROM?.trim()
   if (!key || !from) {
@@ -49,7 +49,7 @@ export async function sendMail(opts: { to: string; subject: string; html: string
       },
       body: JSON.stringify({
         from: parseFrom(from),
-        to: { address: opts.to },
+        to: [{ email: opts.to }],
         subject: opts.subject,
         html: opts.html,
         plain: opts.text ?? opts.html.replace(/<[^>]+>/g, ""),
@@ -59,6 +59,7 @@ export async function sendMail(opts: { to: string; subject: string; html: string
       console.error(`[mail] maileroo ${res.status}: ${await res.text()}`)
       return false
     }
+    console.info(`[mail] accepted: "${opts.subject}" to ${opts.to}`)
     return true
   } catch (error) {
     console.error("[mail] send failed:", error)
