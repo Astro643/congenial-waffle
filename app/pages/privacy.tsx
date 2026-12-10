@@ -51,10 +51,6 @@ export function PrivacyPage() {
             servers; the chat history stays in your browser. To limit abuse, the server keeps a short-lived
             per-account message counter in memory for about a minute.
           </li>
-          <li>
-            <b>Sign-up limit.</b> To limit abuse, a keyed hash of your IP address (not the address itself) is stored when
-            an account is created, and used to cap sign-ups per network.
-          </li>
         </ul>
         <p>
           We do not continuously read or store the messages members post in your server. The agent reads messages only

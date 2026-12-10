@@ -12,9 +12,7 @@ import {
   insertLinkCode,
   isOnboarded,
   markOnboarded,
-  recordSignupIp,
   setUserPlan,
-  signupIpAllowed,
 } from "../lib/db.ts"
 import { deleteAccount, deleteRunHistory } from "../lib/account-data.ts"
 import { fetchGuildEntities } from "../lib/fastlane.ts"
@@ -390,31 +388,12 @@ export default createController(routes, {
         )
       }
       const { email, password } = parsed.value
-      const ip = clientIp(context.request)
-      try {
-        if (!(await signupIpAllowed(ip))) {
-          return context.render(
-            <Document meta={signupMeta}>
-              <SignupPage error={"Too many accounts were created from this network. Try again later."} next={nextParam(next)} />
-            </Document>,
-            { status: 429 },
-          )
-        }
-      } catch (error) {
-        // If the limiter table is unavailable, don't block signups — log and continue.
-        console.error("[auth] signup ip check failed:", error)
-      }
       try {
         const result = await auth.api.signUpEmail({
           body: { name: email.split("@")[0], email, password },
           headers: context.request.headers,
           returnHeaders: true,
         })
-        try {
-          await recordSignupIp(ip)
-        } catch (error) {
-          console.error("[auth] signup ip record failed:", error)
-        }
         // Carry the session cookie forward; plan selection (and the
         // verification email) happens next.
         const res = redirect("/plan", 303)

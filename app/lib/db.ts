@@ -1,9 +1,8 @@
-import { createHmac } from "node:crypto"
 import { Pool } from "pg"
 import { and, inList, or, sql } from "remix/data-table"
 import { createPostgresDatabase } from "remix/data-table/postgres"
 
-import { discordConnections, discordLinkCodes, runs, signupAttempts } from "../data/tables.ts"
+import { discordConnections, discordLinkCodes, runs } from "../data/tables.ts"
 import { TRIAL_DAYS } from "./tier.ts"
 
 // Prisma Postgres' pooled connection (pooled.db.prisma.io) is PgBouncer in transaction mode, so session state
@@ -108,13 +107,7 @@ const DDL = [
       "updatedAt" timestamptz NOT NULL DEFAULT now()
     )
   `,
-  `    CREATE TABLE IF NOT EXISTS signup_attempts (
-      id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-      ip text NOT NULL,
-      created_at timestamptz NOT NULL DEFAULT now()
-    )
-  `,
-  `CREATE INDEX IF NOT EXISTS signup_attempts_ip_time ON signup_attempts (ip, created_at)`,
+  `DROP TABLE IF EXISTS signup_attempts`,
   `    CREATE TABLE IF NOT EXISTS discord_link_codes (
       code text PRIMARY KEY,
       guild_id text NOT NULL,
@@ -178,26 +171,6 @@ export async function initDb() {
   for (const statement of DDL) await db.exec(statement)
 }
 
-const SIGNUP_IP_LIMIT = 3
-
-// Only a keyed hash of the IP is stored, never the address itself.
-const ipKey = (ip: string) =>
-  createHmac("sha256", process.env.BETTER_AUTH_SECRET ?? "dev-only-insecure-secret-do-not-use-in-prod")
-    .update(ip)
-    .digest("hex")
-
-export async function signupIpAllowed(ip: string) {
-  const rows = await select<{ n: number }>(sql`
-    SELECT count(*)::int AS n FROM signup_attempts
-    WHERE ip = ${ipKey(ip)} AND created_at > now() - interval '24 hours'
-  `)
-  return (rows[0]?.n ?? 0) < SIGNUP_IP_LIMIT
-}
-
-export async function recordSignupIp(ip: string) {
-  await db.create(signupAttempts, { ip: ipKey(ip) })
-}
-
 export async function getPlanInfo(id: string) {
   const rows = await select<{ plan: string | null; trialEndsAt: string | Date | null }>(
     sql`SELECT plan, "trialEndsAt" FROM "user" WHERE id = ${id}`,
@@ -233,13 +206,12 @@ export async function expireTrials() {
 }
 
 /**
- * Deletes data that has outlived its purpose: expired sessions and verification rows, signup-limiter rows older than 24 hours, and finished runs older than 30 days (the retention the privacy policy states).
+ * Deletes data that has outlived its purpose: expired sessions and verification rows and finished runs older than 30 days (the retention the privacy policy states).
  * Runs that are still processing or awaiting approval are never touched.
  */
 export async function purgeStale() {
   await db.exec(sql`DELETE FROM "session" WHERE "expiresAt" < now()`)
   await db.exec(sql`DELETE FROM "verification" WHERE "expiresAt" < now()`)
-  await db.exec(sql`DELETE FROM signup_attempts WHERE created_at < now() - interval '24 hours'`)
   await db.exec(sql`DELETE FROM discord_link_codes WHERE expires_at < now()`)
   await db.exec(sql`DELETE FROM sandbox_usage WHERE day < current_date - 7`)
   // Gate leases orphaned by a crash are reaped by lazy expiry anyway; this bounds the tables.

@@ -31,8 +31,7 @@ Single Remix 3.3.0 app: marketing site + Console overlay + agent backend
   Pool (`pool` in `app/lib/db.ts`), `dash()` infra plugin for analytics. Email verification is sent after
   plan selection (Maileroo, `app/lib/mail.ts`) and enforced on the Console address + API.
   `MAILEROO_API_KEY`/`MAILEROO_FROM` are required: `server.ts` calls `assertMailConfigured()` and crashes at startup without them; `/forgot` + `/reset-password`
-  handle password resets via emailed links. Signup is rate-limited to 3/IP/24h
-  (`signup_attempts` table; only an HMAC of the IP is stored and rows are purged after 24h). Login/signup/plan/verify/forgot are native form
+  handle password resets via emailed links. Login/signup/plan/verify/forgot are native form
   posts parsed with `remix/data-schema/experimental/form` (`app/lib/forms.ts`, the only file that touches that
   experimental export; failures restore the typed email but never a password); handler mounted at `/api/auth/*` in `server.ts`.
 - Tiers (`app/lib/tier.ts`): trial = full access for 30 days (`trialEndsAt`,
@@ -134,7 +133,7 @@ Single Remix 3.3.0 app: marketing site + Console overlay + agent backend
   RETURNING`, DDL). `db.migrate()` is not used on purpose: its runner takes a session-level advisory lock, which
   transaction pooling cannot keep on one backend, so `initDb` is idempotent DDL. Better Auth's tables are queried with
   raw SQL (reserved word `"user"`, camelCase columns) — `app/lib/db.ts`
-  (`runs`, Better Auth tables, `goal_kv`, `signup_attempts`) and
+  (`runs`, Better Auth tables, `goal_kv`) and
   `app/lib/store.ts` (kv). `purgeStale()` runs hourly + at boot: expired
   sessions/verification rows and finished runs older than 30 days.
 - Execution: one Modal Sandbox per run (`app/lib/box.ts`; the `modal` npm SDK lives in

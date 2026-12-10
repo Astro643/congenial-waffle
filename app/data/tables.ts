@@ -21,15 +21,6 @@ export const runs = table({
   },
 })
 
-export const signupAttempts = table({
-  name: "signup_attempts",
-  columns: {
-    id: c.integer(),
-    ip: c.text(),
-    created_at: c.timestamp(),
-  },
-})
-
 export const discordLinkCodes = table({
   name: "discord_link_codes",
   primaryKey: "code",
