@@ -4,7 +4,7 @@
 // REQUIRED: the server refuses to start without them (assertMailConfigured,
 // called from server.ts), so email verification is always enforced.
 
-const API = "https://smtp.maileroo.com/api/v2/email/send"
+const API = "https://smtp.maileroo.com/api/v2/emails"
 
 export function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string)
@@ -23,13 +23,13 @@ export function assertMailConfigured() {
 }
 
 // Accepts "Name <addr@host>" or a bare "addr@host".
-function parseFrom(value: string): { email: string; name?: string } {
+function parseFrom(value: string): { address: string; display_name?: string } {
   const m = value.match(/^\s*(.*?)\s*<([^>]+)>\s*$/)
   if (m) {
     const name = m[1].replace(/^"|"$/g, "").trim()
-    return { email: m[2].trim(), ...(name ? { name } : {}) }
+    return { address: m[2].trim(), ...(name ? { display_name: name } : {}) }
   }
-  return { email: value.trim() }
+  return { address: value.trim() }
 }
 
 export async function sendMail(opts: { to: string; subject: string; html: string; text?: string }): Promise<boolean> {
@@ -49,7 +49,7 @@ export async function sendMail(opts: { to: string; subject: string; html: string
       },
       body: JSON.stringify({
         from: parseFrom(from),
-        to: [{ email: opts.to }],
+        to: { address: opts.to },
         subject: opts.subject,
         html: opts.html,
         plain: opts.text ?? opts.html.replace(/<[^>]+>/g, ""),
